@@ -8,9 +8,6 @@ from datetime import datetime
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
-
-# ─── Цвета (RGB для Pillow, BGR для OpenCV) ──────────────────────────────────
-# 🌸 ПАСТЕЛЬНАЯ КРАСНО-РОЗОВАЯ ТЕМА 🌸
 C_BG_PANEL  = (28,  20,  24)    # нежный тёмно-розовый фон
 C_ACCENT    = (230, 110, 140)   # пудрово-розовый (акцент)
 C_ACCENT2   = (255, 160, 130)   # персиково-розовый (предупреждения)
@@ -25,33 +22,11 @@ C_PINK_LIGHT = (255, 210, 220)  # светлый розовый
 C_PINK_DUSTY = (210, 140, 160)  # пыльно-розовый
 C_PEACH      = (255, 200, 180)  # персиковый
 C_ROSE       = (230, 100, 120)  # розовый
+C_PURE_WHITE = (255, 255, 255)
 
 def rgb2bgr(c): return (c[2], c[1], c[0])
 
-# ─── Шрифты ─────────────────────────────────────────────────────────────────
-def _find_font() -> str:
-    """Ищет подходящий TTF-шрифт в системе."""
-    candidates = [
-        # Windows
-        "C:/Windows/Fonts/arial.ttf",
-        "C:/Windows/Fonts/segoeui.ttf",
-        "C:/Windows/Fonts/tahoma.ttf",
-        "C:/Windows/Fonts/georgia.ttf",
-        # Linux
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-        "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
-        "/usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf",
-        # macOS
-        "/System/Library/Fonts/Helvetica.ttc",
-        "/Library/Fonts/Arial.ttf",
-    ]
-    for path in candidates:
-        if Path(path).exists():
-            return path
-    return None
-
-_FONT_PATH = _find_font()
+_FONT_PATH = "C:/Windows/Fonts/arial.ttf"
 
 def _load(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
     if _FONT_PATH is None:
@@ -139,9 +114,9 @@ CONNECTION_STYLE = mp_draw.DrawingSpec(color=(200, 140, 160), thickness=1)  # п
 MODEL_PATH = "gesture_classifier.pkl"
 try:
     model = joblib.load(MODEL_PATH)
-    print(f"✓ Модель загружена из '{MODEL_PATH}'")
+    print(f"Модель загружена из '{MODEL_PATH}'")
 except FileNotFoundError:
-    print(f"✗ Файл модели '{MODEL_PATH}' не найден.")
+    print(f" Файл модели '{MODEL_PATH}' не найден.")
     print("  Сначала обучите модель с помощью modeltrain.py")
     exit()
 
@@ -215,7 +190,7 @@ def draw_ui(frame: np.ndarray, state: UIState, fps: int):
     PX, PY, PW = 10, 65, 210
     draw_rect(frame, PX, PY, PW, 190, C_BG_PANEL, alpha=0.85, radius=10)
 
-    put_text(frame, "ТЕКУЩИЙ ЖЕСТ", PX+12, PY+20, size=11, color=C_PINK_DUSTY)
+    put_text(frame, "ТЕКУЩИЙ ЖЕСТ", PX+12, PY+20, size=11, color=C_PURE_WHITE)
     cv2.line(frame, (PX+12, PY+26), (PX+PW-12, PY+26), (60, 42, 55), 1)
 
     label  = state.gesture if state.gesture else "—"
@@ -294,8 +269,8 @@ def draw_ui(frame: np.ndarray, state: UIState, fps: int):
 
     # ── Вспышка ─────────────────────────────────────────────────────────────
     elapsed = time.time() - state.flash_timer
-    if elapsed < 0.8 and state.flash_label:
-        bt = max(1, int(6 * (1 - elapsed / 0.8)))
+    if elapsed < 2.5 and state.flash_label:  # изменено с 0.8 на 2.5 секунды
+        bt = max(1, int(6 * (1 - elapsed / 2.5)))  # адаптировано под новое время
         cv2.rectangle(frame, (bt, bt), (W - bt, H - bt), rgb2bgr(C_ACCENT), bt)
 
         label_up = state.flash_label.upper()
@@ -304,19 +279,21 @@ def draw_ui(frame: np.ndarray, state: UIState, fps: int):
         tx = (W - tw) // 2
         ty = (H + th) // 2 - 30
 
-        fade_k  = max(0.0, 1 - elapsed / 0.8)
-        flash_c = tuple(int(c * fade_k) for c in C_ACCENT)
-        shadow  = (60, 40, 50)
-
-        # Тень
-        put_text(frame, label_up, tx+3, ty+3, size=fs, color=shadow, bold=True)
-        # Текст
-        put_text(frame, label_up, tx, ty,     size=fs, color=flash_c, bold=True)
+        fade_k  = max(0.0, 1 - elapsed / 2.5)  # адаптировано под новое время
+        # ТЕПЕРЬ БЕЛЫЙ ЦВЕТ (не затухающий)
+        white_color = C_PURE_WHITE  # (255, 255, 255) - чистый белый
+    
+        # Тень (сделал менее заметной)
+        shadow = (80, 60, 70)
+        put_text(frame, label_up, tx+2, ty+2, size=fs, color=shadow, bold=True)
+    
+    # Текст - БЕЛЫЙ (не затухает)
+        put_text(frame, label_up, tx, ty, size=fs, color=white_color, bold=True)
 
         conf_str = f"{state.confidence:.1f}%"
         cw, _    = text_size(conf_str, 26)
-        put_text(frame, conf_str, (W - cw) // 2, ty + 46,
-                 size=26, color=C_PINK_LIGHT)
+    # Процент уверенности тоже белый
+        put_text(frame, conf_str, (W - cw) // 2, ty + 46, size=26, color=white_color)
 
     # ── Нижняя строка ───────────────────────────────────────────────────────
     draw_rect(frame, 0, H-36, W, 36, C_DARK, alpha=0.85, radius=0)
@@ -326,12 +303,12 @@ def draw_ui(frame: np.ndarray, state: UIState, fps: int):
 
 # ─── Главный цикл ────────────────────────────────────────────────────────────
 def main():
-    print(f"🌸 Пастельная красно-розовая тема активирована 🌸")
+    print(f" Пастельная красно-розовая тема активирована")
     print(f"  Используется шрифт: {_FONT_PATH or 'встроенный PIL'}")
 
     cap = cv2.VideoCapture(0)
     if not cap.isOpened():
-        print("✗ Не удалось открыть камеру")
+        print("Нe удалось открыть камеру")
         return
 
     cap.set(cv2.CAP_PROP_FRAME_WIDTH,  1280)
@@ -368,20 +345,20 @@ def main():
                 feats       = extract_features(results.multi_hand_landmarks[0])
                 label, conf = get_prediction(model, feats)
                 state.set_result(label, conf)
-                print(f"  ▶ {label}  ({conf:.1f}%)")
+                print(f" {label}  ({conf:.1f}%)")
             else:
-                print("  ✗ Рука не обнаружена")
+                print("Рука не обнаружена")
         elif key == ord('c'):
             state.history.clear()
             state.session_count = 0
-            print("  ✓ История очищена")
+            print("История очищена")
 
         draw_ui(frame, state, fps)
-        cv2.imshow("Gesture Vision 🌸", frame)
+        cv2.imshow("Gesture Vision", frame)
 
     cap.release()
     cv2.destroyAllWindows()
-    print(f"\n🌸 Программа завершена. История сохранена в: {HISTORY_FILE}")
+    print(f"\n Программа завершена. История сохранена в: {HISTORY_FILE}")
 
 if __name__ == "__main__":
     main()
